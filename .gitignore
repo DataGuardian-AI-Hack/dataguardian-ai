@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local DataGuardian safety ledger
+/data/dataguardian.db
+
+# Ignore generated project data
+/data/
