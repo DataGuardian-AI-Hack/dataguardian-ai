@@ -1,1 +1,1 @@
-"""Synthetic data pipeline package."""
+"""Synthetic DataGuardian pipeline and controlled recovery tools."""

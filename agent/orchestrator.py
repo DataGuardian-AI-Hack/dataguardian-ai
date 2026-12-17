@@ -7,7 +7,13 @@ import time
 from typing import Callable
 
 from database.db import DEFAULT_DB_PATH
-from database.ledger import Ledger, PlanNotPendingError, StalePlanError, canonical_json
+from database.ledger import (
+    Ledger,
+    PlanNotPendingError,
+    StalePlanError,
+    canonical_json,
+    record_outcome,
+)
 from schemas import (
     Action,
     ActionAttempt,
@@ -20,7 +26,13 @@ from schemas import (
     RecoveryResult,
     ValidationResult,
 )
-from agent.policy import PolicyError, remove_previously_failed_tools, validate_plan
+from agent.policy import (
+    PolicyError,
+    PolicyViolation,
+    recheck_before_execution,
+    remove_previously_failed_tools,
+    validate_plan,
+)
 from agent.prevention import accept_rule as accept_prevention_rule
 from agent.prevention import propose_rule as propose_prevention_rule
 
@@ -216,7 +228,14 @@ class Orchestrator:
                 )
                 continue
             try:
+                recheck_before_execution(action, incident.failure_type, self.ledger.db_path)
                 self._apply_action(action)
+            except PolicyViolation as error:
+                attempt = ActionAttempt(
+                    action=action,
+                    status="SKIPPED",
+                    details=str(error),
+                )
             except Exception as error:
                 action_failure_seen = True
                 attempt = ActionAttempt(
@@ -291,6 +310,7 @@ class Orchestrator:
             attempted_actions=attempts,
         )
         result = RecoveryResult(outcome=outcome, validation=validation, notices=notices)
+        record_outcome(outcome, self.ledger.db_path)
         self.ledger.complete_plan(plan_id, result.model_dump_json())
         retention_deferred = False
 

@@ -1,1 +1,1 @@
-"""Agent orchestration and policy package."""
+"""DataGuardian orchestration, safety policy, and prevention services."""

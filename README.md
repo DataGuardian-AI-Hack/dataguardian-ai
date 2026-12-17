@@ -2,16 +2,15 @@
 
 DataGuardian AI is a Python MVP for recovering a synthetic data pipeline. Groq is intended for reasoning, Hindsight for persistent experience, and Python for controlled execution. The system uses synthetic data only; it is not intended to connect to production databases or apply recovery actions without approval.
 
-## Foundation status
+## Runtime status
 
-The shared Pydantic models in `schemas.py` represent the interface fields and function-facing data described in `docs/PROJECT_GUIDE.md`, section 4. That guide calls the contract proposed, and the linked five-member handbook and original PRD were not present in this checkout. Have all members review and freeze these interfaces before feature work; do not treat team approval as completed by this foundation commit.
-
-The foundation deliberately includes no Groq, Hindsight, Band, or other provider SDK calls. Verify provider documentation and approved versions before adding those dependencies or relying on SDK methods.
+The repository includes the synthetic pipeline, SQLite safety ledger, synchronous orchestrator, Groq planner, Hindsight adapter, and Streamlit dashboard. Provider calls are lazy and optional in code; memory-off runs do not call Hindsight. Automated tests use local data and fakes and do not verify live provider credentials or service availability. The original PRD and separate five-member handbook referenced by the project materials are not present in this checkout.
 
 ## Requirements
 
 - Python 3.11 or newer
 - Git
+- Dependencies listed in `requirements.txt`
 
 ## Setup
 
@@ -31,7 +30,7 @@ py -3.11 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-The example environment file is a reference. Copy it to `.env` only when provider integrations are being configured, then fill in credentials locally. Never commit `.env` or share its secrets.
+Copy `.env.example` to `.env` only when configuring provider integrations, then fill in credentials locally. Never commit `.env` or share its secrets. The app can run with memory disabled and without provider credentials; the planner then uses its deterministic fallback.
 
 ## Smoke test
 
@@ -41,7 +40,17 @@ Run from the repository root:
 python -m pytest tests/test_smoke.py -q
 ```
 
-The test checks imports, model construction and validation, UTC timestamps, and optional environment configuration. A passing result means the foundation works; it does not verify live provider credentials or integrations.
+The test checks imports, model construction and validation, UTC timestamps, and optional environment configuration. It does not verify live provider credentials or service integrations.
+
+## Run the dashboard
+
+From the repository root, start Streamlit:
+
+```bash
+python -m streamlit run app.py
+```
+
+The dashboard opens in mock mode by default. Select **Live pipeline** to run the synthetic pipeline and its local recovery workflow. Live mode writes generated files and backups under `data/` and safety records to `data/dataguardian.db`; it never targets a production database. Review the exact plan before approving it.
 
 ## Shared contracts
 
@@ -55,7 +64,7 @@ Dashboard helpers in the same module include `set_memory_enabled()`, `pending_di
 
 The `Orchestrator` class accepts pipeline, planner, validator, action, memory, input-version, and memory-mode dependencies in its constructor. Tests use fakes; the module-level functions lazily import the real pipeline and AI adapters when called. Hindsight recall and retention callbacks are not invoked when memory is disabled. Local safety records default to `data/dataguardian.db`; the input fingerprint covers regular files under `data/` and excludes SQLite database files.
 
-In this checkout, the other member branches contain only the shared guide; `pipeline/` and `ai/` have package markers but no service implementations. The default adapters use only the documented function names and imports, and missing pipeline/planner services produce a structured pipeline failure or a no-action manual-intervention plan. Live integration cannot be verified until the owning members merge those modules. Missing Hindsight operations surface as notices or an unavailable proposal; no SDK methods are fabricated here.
+The dashboard's live mode uses the real local pipeline and orchestrator. Provider adapters have mocked unit coverage; a passing test suite does not establish a successful live Groq or Hindsight request. `scripts/smoke_ai.py` is an opt-in provider check and requires local credentials.
 
 SQLite atomically claims a pending plan before any action runs. A repeated approval returns the saved result and does not dispatch actions again. This is replay-safe at-most-once dispatch, not a transactional exactly-once guarantee: if the process stops after claiming a plan, it remains `executing` and is not automatically retried, because the local database cannot know whether an external file action already took effect. Resolve such an interrupted recovery manually before creating a new plan.
 
